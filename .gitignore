@@ -1,0 +1,21 @@
+
+# Dependencies
+node_modules/
+
+# Compiled JavaScript
+dist/
+
+# Environment variables
+.env
+.env.*
+
+# Logs
+*.log
+
+# Editor and OS files
+.vscode/
+.DS_Store
+Thumbs.db
+
+Practice.ts
+message.txt
