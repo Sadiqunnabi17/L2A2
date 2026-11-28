@@ -1,6 +1,11 @@
 import pool from "../../config/db.js";
-import type { CreateEventInput } from "./event.validation.js";
+import type { CreateEventInput, UpdateEventInput } from "./event.validation.js";
+import { AppError } from "../../utils/AppError.js";
 
+interface UpdateEventData extends UpdateEventInput {
+  id: number;
+  organizer_id: number;
+}
 interface CreateEventData extends CreateEventInput {
   organizer_id: number;
 }
@@ -66,4 +71,99 @@ export const getSingleEvent = async (id: number) => {
   );
 
   return result.rows[0];
+};
+
+export const updateEvent = async (eventData: UpdateEventData) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const eventResult = await client.query(
+      `SELECT * FROM events
+      WHERE id = $1
+      FOR UPDATE`,
+      [eventData.id],
+    );
+
+    const event = eventResult.rows[0];
+
+    if (!event) {
+      throw new AppError("Event not found", 404);
+    }
+
+    if (event.organizer_id !== eventData.organizer_id) {
+      throw new AppError("You are not authorized to update this event", 403);
+    }
+
+    const fields = [
+      "title",
+      "description",
+      "category",
+      "date",
+      "location",
+      "price",
+    ] as const;
+
+    const values: (string | number)[] = [];
+    const setClauses: string[] = [];
+
+    for (const field of fields) {
+      const value = eventData[field];
+
+      if (value !== undefined) {
+        values.push(value);
+        setClauses.push(`${field} = $${values.length}`);
+      }
+    }
+
+    if (eventData.total_seats !== undefined) {
+      const bookingResult = await client.query(
+        `SELECT COALESCE(SUM(tickets_booked), 0) AS confirmed_tickets_sold
+        FROM bookings
+        WHERE event_id = $1
+        AND status = 'confirmed'`,
+        [eventData.id],
+      );
+
+      const confirmedTicketsSold = Number(
+        bookingResult.rows[0].confirmed_tickets_sold,
+      );
+
+      if (eventData.total_seats < confirmedTicketsSold) {
+        throw new AppError(
+          `Total seats cannot be less than ${confirmedTicketsSold} confirmed tickets`,
+          400,
+        );
+      }
+
+      const newAvailableSeats = eventData.total_seats - confirmedTicketsSold;
+
+      values.push(eventData.total_seats);
+      setClauses.push(`total_seats = $${values.length}`);
+
+      values.push(newAvailableSeats);
+      setClauses.push(`available_seats = $${values.length}`);
+    }
+
+    values.push(eventData.id);
+
+    const result = await client.query(
+      `UPDATE events
+      SET ${setClauses.join(", ")},
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = $${values.length}
+      RETURNING *`,
+      values,
+    );
+
+    await client.query("COMMIT");
+
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 };

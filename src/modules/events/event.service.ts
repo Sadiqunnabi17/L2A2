@@ -2,8 +2,9 @@ import {
   createEvent,
   getAllEvents,
   getSingleEvent,
+  updateEvent,
 } from "./event.repository.js";
-import type { CreateEventInput } from "./event.validation.js";
+import type { CreateEventInput, UpdateEventInput } from "./event.validation.js";
 
 export const createEventService = async (
   eventData: CreateEventInput,
@@ -24,4 +25,18 @@ export const getAllEventsService = async (search?: string) => {
 export const getSingleEventService = async (id: number) => {
   const event = await getSingleEvent(id);
   return event;
+};
+
+export const updateEventService = async (
+  eventData: UpdateEventInput,
+  id: number,
+  organizerId: number,
+) => {
+  const updatedEvent = await updateEvent({
+    ...eventData,
+    id,
+    organizer_id: organizerId,
+  });
+
+  return updatedEvent;
 };

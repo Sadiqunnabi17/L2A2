@@ -3,6 +3,7 @@ import {
   createEventController,
   getAllEventsController,
   getSingleEventController,
+  updateEventController,
 } from "./event.controller.js";
 import { authMiddleware } from "../../middleware/auth.middleware.js";
 import { allowRoles } from "../../middleware/role.middleware.js";
@@ -17,6 +18,13 @@ router.post(
   authMiddleware,
   allowRoles("organizer"),
   createEventController,
+);
+
+router.patch(
+  "/:id",
+  authMiddleware,
+  allowRoles("organizer"),
+  updateEventController,
 );
 
 export default router;
