@@ -71,3 +71,21 @@ export const createBooking = async (
     client.release();
   }
 };
+
+export const getMyBookings = async (attendeeId: number) => {
+  const result = await pool.query(
+    `SELECT
+      bookings.*,
+      events.title AS event_title,
+      events.date AS event_date,
+      events.location AS event_location
+     FROM bookings
+     INNER JOIN events
+      ON bookings.event_id = events.id
+     WHERE bookings.attendee_id = $1
+     ORDER BY bookings.created_at DESC`,
+    [attendeeId],
+  );
+
+  return result.rows;
+};
