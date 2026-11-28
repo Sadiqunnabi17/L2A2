@@ -1,4 +1,4 @@
-import { createEvent } from "./event.repository.js";
+import { createEvent, getAllEvents } from "./event.repository.js";
 import type { CreateEventInput } from "./event.validation.js";
 
 export const createEventService = async (
@@ -11,4 +11,8 @@ export const createEventService = async (
   });
 
   return newEvent;
+};
+
+export const getAllEventsService = async (search?: string) => {
+  return await getAllEvents(search);
 };

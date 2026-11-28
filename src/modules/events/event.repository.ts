@@ -34,3 +34,20 @@ export const createEvent = async (eventData: CreateEventData) => {
 
   return result.rows[0];
 };
+
+export const getAllEvents = async (search?: string) => {
+  const searchTerm = search?.trim();
+
+  const result = await pool.query(
+    `SELECT * FROM events
+     WHERE (
+       $1::text IS NULL
+       OR title ILIKE $1
+       OR description ILIKE $1
+     )
+     ORDER BY created_at DESC`,
+    [searchTerm ? `%${searchTerm}%` : null],
+  );
+
+  return result.rows;
+};
