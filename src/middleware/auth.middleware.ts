@@ -1,19 +1,22 @@
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { AppError } from "../utils/AppError.js";
-import { ne } from "zod/v4/locales/index.js";
 
 export const authMiddleware = (
   req: Request,
   res: Response,
   next: NextFunction,
 ): void => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return next(new AppError("Authorization header missing or malformed", 401));
+  const authHeader = req.headers.authorization?.trim();
+
+  if (!authHeader) {
+    return next(new AppError("Authorization header is required", 401));
   }
 
-  const token = authHeader.split(" ")[1];
+  const token = authHeader.startsWith("Bearer ")
+    ? authHeader.slice(7).trim()
+    : authHeader;
+
   if (!token) {
     return next(new AppError("Access Token is required", 401));
   }
