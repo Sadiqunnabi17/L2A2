@@ -167,3 +167,57 @@ export const updateEvent = async (eventData: UpdateEventData) => {
     client.release();
   }
 };
+
+export const deleteEvent = async (id: number, organizerId: number) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const eventResult = await client.query(
+      `SELECT * FROM events
+       WHERE id = $1
+       FOR UPDATE`,
+      [id],
+    );
+
+    const event = eventResult.rows[0];
+
+    if (!event) {
+      throw new AppError("Event not found", 404);
+    }
+
+    if (event.organizer_id !== organizerId) {
+      throw new AppError("You are not authorized to delete this event", 403);
+    }
+
+    const bookingResult = await client.query(
+      `SELECT COUNT(*) AS confirmed_bookings
+       FROM bookings
+       WHERE event_id = $1
+       AND status = 'confirmed'`,
+      [id],
+    );
+
+    const confirmedBookings = Number(bookingResult.rows[0].confirmed_bookings);
+
+    if (confirmedBookings > 0) {
+      throw new AppError("Cannot delete an event with confirmed bookings", 400);
+    }
+
+    await client.query(
+      `DELETE FROM events
+       WHERE id = $1`,
+      [id],
+    );
+
+    await client.query("COMMIT");
+
+    return event;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};

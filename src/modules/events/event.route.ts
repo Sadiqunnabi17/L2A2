@@ -4,6 +4,7 @@ import {
   getAllEventsController,
   getSingleEventController,
   updateEventController,
+  deleteEventController,
 } from "./event.controller.js";
 import { authMiddleware } from "../../middleware/auth.middleware.js";
 import { allowRoles } from "../../middleware/role.middleware.js";
@@ -28,3 +29,10 @@ router.patch(
 );
 
 export default router;
+
+router.delete(
+  "/:id",
+  authMiddleware,
+  allowRoles("organizer"),
+  deleteEventController,
+);

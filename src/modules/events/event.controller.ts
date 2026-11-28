@@ -5,6 +5,7 @@ import {
   getAllEventsService,
   getSingleEventService,
   updateEventService,
+  deleteEventService,
 } from "./event.service.js";
 import { AppError } from "../../utils/AppError.js";
 
@@ -105,6 +106,32 @@ export const updateEventController = async (
       success: true,
       message: "Event updated successfully",
       data: updatedEvent,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteEventController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return next(new AppError("Invalid event ID", 400));
+    }
+
+    const organizerId = req.user!.id;
+
+    const deletedEvent = await deleteEventService(id, organizerId);
+
+    res.status(200).json({
+      success: true,
+      message: "Event deleted successfully",
+      data: deletedEvent,
     });
   } catch (error) {
     next(error);

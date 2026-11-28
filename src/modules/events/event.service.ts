@@ -3,6 +3,7 @@ import {
   getAllEvents,
   getSingleEvent,
   updateEvent,
+  deleteEvent,
 } from "./event.repository.js";
 import type { CreateEventInput, UpdateEventInput } from "./event.validation.js";
 
@@ -39,4 +40,10 @@ export const updateEventService = async (
   });
 
   return updatedEvent;
+};
+
+export const deleteEventService = async (id: number, organizerId: number) => {
+  const deletedEvent = await deleteEvent(id, organizerId);
+
+  return deletedEvent;
 };
