@@ -51,3 +51,19 @@ export const getAllEvents = async (search?: string) => {
 
   return result.rows;
 };
+
+export const getSingleEvent = async (id: number) => {
+  const result = await pool.query(
+    `SELECT 
+      events.*,
+      users.name AS organizer_name,
+      users.email AS organizer_email
+     FROM events
+     INNER JOIN users
+      ON events.organizer_id = users.id
+     WHERE events.id = $1`,
+    [id],
+  );
+
+  return result.rows[0];
+};

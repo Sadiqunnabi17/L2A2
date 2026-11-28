@@ -1,6 +1,11 @@
 import type { Request, Response, NextFunction } from "express";
 import { createEventSchema } from "./event.validation.js";
-import { createEventService, getAllEventsService } from "./event.service.js";
+import {
+  createEventService,
+  getAllEventsService,
+  getSingleEventService,
+} from "./event.service.js";
+import { AppError } from "../../utils/AppError.js";
 
 export const createEventController = async (
   req: Request,
@@ -39,6 +44,34 @@ export const getAllEventsController = async (
       success: true,
       message: "Events retrieved successfully",
       data: events,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getSingleEventController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return next(new AppError("Invalid event ID", 400));
+    }
+
+    const event = await getSingleEventService(id);
+
+    if (!event) {
+      return next(new AppError("Event not found", 404));
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Event retrieved successfully",
+      data: event,
     });
   } catch (error) {
     next(error);
