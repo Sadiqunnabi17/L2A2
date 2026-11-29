@@ -4,9 +4,9 @@ import { ZodError } from "zod";
 
 export function errorHandler(
   err: unknown,
-  req: Request,
+  _req: Request,
   res: Response,
-  next: NextFunction,
+  _next: NextFunction,
 ): void {
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
@@ -27,6 +27,8 @@ export function errorHandler(
     });
     return;
   }
+
+  console.error("Unexpected server error:", err);
 
   res.status(500).json({
     success: false,
