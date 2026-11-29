@@ -8,7 +8,7 @@ dist/
 # Environment variables
 .env
 .env.*
-.env.example
+!.env.example
 
 # Logs
 *.log
@@ -18,6 +18,5 @@ dist/
 .DS_Store
 Thumbs.db
 
+# Local practice file
 Practice.ts
-message.txt
-
