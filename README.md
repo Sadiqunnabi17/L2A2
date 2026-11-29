@@ -142,6 +142,22 @@ Start the compiled application:
 npm start
 ```
 
+## Core Test Commands
+
+Run these commands from the project root.
+
+| Purpose                      | Command                                                             |
+| ---------------------------- | ------------------------------------------------------------------- |
+| Start development server     | `npm run dev`                                                       |
+| Build TypeScript application | `npm run build`                                                     |
+| Start production application | `npm start`                                                         |
+| Test database connection     | `npx tsx practice/database/db-test.ts`                              |
+| Check server health          | `Invoke-RestMethod -Uri "http://localhost:5000/health" -Method GET` |
+
+For detailed API and database test commands, examples, and expected results, see [TEST-LOG.txt](./TEST-LOG.txt).
+
+**Note:** Run `npm run build` before `npm start`. The development server must be running before you perform the health check or API tests.
+
 ## API Documentation
 
 ### Base URL
