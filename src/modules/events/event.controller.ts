@@ -126,12 +126,11 @@ export const deleteEventController = async (
 
     const organizerId = req.user!.id;
 
-    const deletedEvent = await deleteEventService(id, organizerId);
-
+    await deleteEventService(id, organizerId);
     res.status(200).json({
       success: true,
       message: "Event deleted successfully",
-      data: deletedEvent,
+      data: null,
     });
   } catch (error) {
     next(error);

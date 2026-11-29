@@ -61,8 +61,11 @@ export const getSingleEvent = async (id: number) => {
   const result = await pool.query(
     `SELECT 
       events.*,
-      users.name AS organizer_name,
-      users.email AS organizer_email
+      json_build_object(
+        'id', users.id,
+        'name', users.name,
+        'email', users.email
+      ) AS organizer
      FROM events
      INNER JOIN users
       ON events.organizer_id = users.id
