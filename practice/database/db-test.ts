@@ -1,5 +1,5 @@
 import "dotenv/config";
-import pool from "./db.js";
+import pool from "../../src/config/db.js";
 
 async function testDatabaseConnection(): Promise<void> {
   try {

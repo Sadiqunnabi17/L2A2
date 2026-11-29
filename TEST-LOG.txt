@@ -1,428 +1,262 @@
-EVENTHIVE — API AND DATABASE TEST LOG
-=====================================
+EVENTHIVE — TEST LOG
+====================
 
-Project: EventHive (Programming Hero Assignment 2)
-Local API base: http://localhost:5000
-Database: eventhive
-Shell: Windows PowerShell
+Part 1 — Build, database and authentication
 
-PURPOSE
--------
-A reusable checklist and command reference for manually testing EventHive.
-Commands below are cleaned reusable versions of commands found in the
-PowerShell history. Some tests were run previously, but the history records
-commands rather than complete terminal results. Therefore, do not treat a
-test as PASS until its result has been observed and recorded.
+1. Build the project
+npm run build
 
-STATUS KEY
-----------
-[HISTORY] A corresponding command/test was found in the uploaded PowerShell history.
-[RETEST]  Run again and record the current result.
-[PASS]    Confirmed passing in a fresh test run.
-[FAIL]    Confirmed failing.
-[SKIP]    Not yet tested / not applicable.
 
-IMPORTANT SAFETY
-----------------
-- Never paste a real JWT, password, DATABASE_URL, or .env contents into this file.
-- Keep JWT values in PowerShell variables only.
-- Use test accounts and test events.
-- Event IDs and booking IDs below are examples from the earlier test history.
-  Check current database IDs before reusing them.
-- Start the API in a separate PowerShell terminal with: npm run dev
+2. Check server health
+Invoke-RestMethod -Uri "http://localhost:5000/health" -Method GET
 
-0. BUILD AND SERVER HEALTH
---------------------------
-[HISTORY] TypeScript build:
-    npm run build
 
-[HISTORY] Health endpoint:
-    Invoke-RestMethod -Uri "http://localhost:5000/health" -Method GET
+3. Apply database schema
+psql -U postgres -d eventhive -h localhost -f schema.sql
 
-Expected:
-- Build completes without TypeScript errors.
-- Health endpoint returns a successful response.
 
-Actual result / date:
-    _______________________________________________
+4. List database tables
+psql -U postgres -d eventhive -h localhost -c "\dt"
 
-1. DATABASE SCHEMA AND CONNECTION
----------------------------------
-[HISTORY] Apply schema:
-    psql -U postgres -d eventhive -h localhost -f schema.sql
 
-[HISTORY] List tables:
-    psql -U postgres -d eventhive -h localhost -c "\dt"
+5. Check database triggers
+psql -U postgres -d eventhive -h localhost -c "SELECT trigger_name, event_object_table FROM information_schema.triggers WHERE trigger_schema = 'public' ORDER BY event_object_table;"
 
-[HISTORY] List update triggers:
-    psql -U postgres -d eventhive -h localhost -c "SELECT trigger_name, event_object_table FROM information_schema.triggers WHERE trigger_schema = 'public' ORDER BY event_object_table;"
 
-[HISTORY] Test database connection from the Node application (if this file exists):
-    npx tsx src/config/db-test.ts
+6. Test database connection
+npx tsx src/config/db-test.ts
 
-Expected:
-- Required tables are present.
-- Expected timestamp triggers are present on the relevant tables.
-- The application can connect to PostgreSQL.
 
-Actual result / date:
-    _______________________________________________
+7. Login
+$loginBody = @{
+    email = "YOUR_TEST_USER_EMAIL"
+    password = "YOUR_TEST_USER_PASSWORD"
+} | ConvertTo-Json
 
-2. AUTHENTICATION — LOGIN
--------------------------
-[HISTORY] Successful login command pattern:
-    $loginBody = @{
-        email = "YOUR_TEST_USER_EMAIL"
-        password = "YOUR_TEST_USER_PASSWORD"
-    } | ConvertTo-Json
+$loginResponse = Invoke-RestMethod `
+    -Uri "http://localhost:5000/api/v1/auth/login" `
+    -Method POST `
+    -ContentType "application/json" `
+    -Body $loginBody
 
-    $loginResponse = Invoke-RestMethod `
+$loginResponse.data.user | Format-List
+$token = $loginResponse.data.token
+$headersBearer = @{ Authorization = "Bearer $token" }
+$headersRaw = @{ Authorization = $token }
+
+
+8. Test invalid login
+try {
+    Invoke-RestMethod `
         -Uri "http://localhost:5000/api/v1/auth/login" `
         -Method POST `
         -ContentType "application/json" `
-        -Body $loginBody
+        -Body $badBody
+}
+catch {
+    Write-Host "HTTP Status:" ([int]$_.Exception.Response.StatusCode)
+    Write-Host $_.ErrorDetails.Message
+}
 
-    $loginResponse.data.user | Format-List
 
-    # Keep the token in a variable; do not write its value into this file.
-    $token = $loginResponse.data.token
-    $headersBearer = @{ Authorization = "Bearer $token" }
-    $headersRaw = @{ Authorization = $token }
+9. Test protected route
+Invoke-RestMethod `
+    -Uri "http://localhost:5000/api/v1/protected-test" `
+    -Method GET `
+    -Headers $headersBearer
 
-[HISTORY] Invalid-password and unknown-user login attempts were also issued
-using $badBody and $unknownBody.
 
-[RETEST] Invalid credentials:
-    try {
-        Invoke-RestMethod `
-            -Uri "http://localhost:5000/api/v1/auth/login" `
-            -Method POST `
-            -ContentType "application/json" `
-            -Body $badBody
-    }
-    catch {
-        Write-Host "HTTP Status:" ([int]$_.Exception.Response.StatusCode)
-        Write-Host $_.ErrorDetails.Message
-    }
+10. Test attendee role
+Invoke-RestMethod `
+    -Uri "http://localhost:5000/api/v1/attendee-test" `
+    -Method GET `
+    -Headers $headersBearer
 
-Expected:
-- Valid credentials return 200 and a token plus user information.
-- Invalid credentials return 401 with a generic authentication message.
-- No password or password hash is returned.
 
-Actual result / date:
-    _______________________________________________
+11. Test organizer role
+Invoke-RestMethod `
+    -Uri "http://localhost:5000/api/v1/organizer-test" `
+    -Method GET `
+    -Headers $headersBearer
 
-3. AUTHENTICATION AND ROLE-BASED ACCESS
----------------------------------------
-[HISTORY] A protected endpoint was tested without a token and with headers:
+
+12. Test access without token
+try {
     Invoke-RestMethod `
-        -Uri "http://localhost:5000/api/v1/protected-test" `
-        -Method GET `
-        -Headers $headersBearer
-
-[HISTORY] Attendee and organizer test routes were called:
-    Invoke-RestMethod `
-        -Uri "http://localhost:5000/api/v1/attendee-test" `
-        -Method GET `
-        -Headers $headersBearer
-
-    Invoke-RestMethod `
-        -Uri "http://localhost:5000/api/v1/organizer-test" `
-        -Method GET `
-        -Headers $headersBearer
-
-[HISTORY] Both Bearer-token and raw-token authorization header formats were
-tested against GET /api/v1/bookings.
-
-[RETEST] Missing token:
-    try {
-        Invoke-RestMethod `
-            -Uri "http://localhost:5000/api/v1/bookings" `
-            -Method GET
-    }
-    catch {
-        Write-Host "HTTP Status:" ([int]$_.Exception.Response.StatusCode)
-        Write-Host $_.ErrorDetails.Message
-    }
-
-Expected:
-- Missing/invalid token: 401.
-- Authenticated user with the wrong role: 403.
-- Correct role: request is allowed.
-- Both accepted token formats work if required by the assignment.
-
-Actual result / date:
-    _______________________________________________
-
-4. PUBLIC EVENT LIST
---------------------
-[HISTORY] List all events:
-    Invoke-RestMethod `
-        -Uri "http://localhost:5000/api/v1/events" `
-        -Method GET | ConvertTo-Json -Depth 5
-
-[HISTORY] Search matching events:
-    Invoke-RestMethod `
-        -Uri "http://localhost:5000/api/v1/events?search=TypeScript" `
-        -Method GET | ConvertTo-Json -Depth 5
-
-[HISTORY] Search with no matching result:
-    Invoke-RestMethod `
-        -Uri "http://localhost:5000/api/v1/events?search=NoSuchEvent" `
-        -Method GET | ConvertTo-Json -Depth 5
-
-Expected:
-- Public access; no token required.
-- Search matches title or description, case-insensitively.
-- No matches return a successful response with an empty data array.
-
-Actual result / date:
-    _______________________________________________
-
-5. SINGLE EVENT
----------------
-[HISTORY] Valid event:
-    Invoke-RestMethod `
-        -Uri "http://localhost:5000/api/v1/events/1" `
-        -Method GET | ConvertTo-Json -Depth 5
-
-[HISTORY] Nonexistent event:
-    try {
-        Invoke-RestMethod `
-            -Uri "http://localhost:5000/api/v1/events/999" `
-            -Method GET
-    }
-    catch {
-        Write-Host "HTTP Status:" ([int]$_.Exception.Response.StatusCode)
-        Write-Host $_.ErrorDetails.Message
-    }
-
-[HISTORY] Invalid non-numeric ID:
-    try {
-        Invoke-RestMethod `
-            -Uri "http://localhost:5000/api/v1/events/abc" `
-            -Method GET
-    }
-    catch {
-        Write-Host "HTTP Status:" ([int]$_.Exception.Response.StatusCode)
-        Write-Host $_.ErrorDetails.Message
-    }
-
-Expected:
-- Existing event: 200, including organizer details.
-- Nonexistent event: 404.
-- Invalid ID: 400.
-
-Actual result / date:
-    _______________________________________________
-
-6. CREATE EVENT — ORGANIZER
----------------------------
-[HISTORY] Event creation was tested using organizer authorization headers
-and an event body. The history includes a demo event and an RBAC verification
-event.
-
-Reusable request pattern (replace values as needed):
-    $eventBody = @{
-        title = "EventHive Test Event"
-        description = "A test event for API verification."
-        category = "tech"
-        date = "2026-12-20T10:00:00.000Z"
-        location = "Sylhet"
-        total_seats = 20
-        price = 100
-    } | ConvertTo-Json
-
-    $createdEvent = Invoke-RestMethod `
-        -Uri "http://localhost:5000/api/v1/events" `
-        -Method POST `
-        -ContentType "application/json" `
-        -Headers $headersBearer `
-        -Body $eventBody
-
-    $createdEvent | ConvertTo-Json -Depth 5
-
-Expected:
-- Organizer can create an event.
-- organizer_id comes from the authenticated user.
-- available_seats initially equals total_seats.
-- Success status is 201.
-
-Actual result / created event ID / date:
-    _______________________________________________
-
-7. EVENT OWNERSHIP / UPDATE / DELETE AUTHORIZATION
---------------------------------------------------
-[HISTORY] A second organizer attempted to PATCH and DELETE event ID 4:
-    # $updateBody and $secondOrganizerHeaders must be prepared first.
-    try {
-        Invoke-RestMethod `
-            -Uri "http://localhost:5000/api/v1/events/4" `
-            -Method PATCH `
-            -ContentType "application/json" `
-            -Headers $secondOrganizerHeaders `
-            -Body $updateBody
-    }
-    catch {
-        Write-Host "HTTP Status:" ([int]$_.Exception.Response.StatusCode)
-        Write-Host $_.ErrorDetails.Message
-    }
-
-    try {
-        Invoke-RestMethod `
-            -Uri "http://localhost:5000/api/v1/events/4" `
-            -Method DELETE `
-            -Headers $secondOrganizerHeaders
-    }
-    catch {
-        Write-Host "HTTP Status:" ([int]$_.Exception.Response.StatusCode)
-        Write-Host $_.ErrorDetails.Message
-    }
-
-Expected:
-- An organizer cannot modify or delete another organizer's event.
-- Ownership failure returns 403 (after confirming the event exists).
-
-Actual result / date:
-    _______________________________________________
-
-8. BOOKING LIST — AUTHENTICATED USER
-------------------------------------
-[HISTORY] GET /api/v1/bookings was tested without authorization (expected
-unauthorized) and with Bearer and raw JWT headers.
-
-    $myBookings = Invoke-RestMethod `
         -Uri "http://localhost:5000/api/v1/bookings" `
-        -Method GET `
-        -Headers $headersBearer
-
-    $myBookings | ConvertTo-Json -Depth 6
-
-Expected:
-- 200 for an authenticated user.
-- Only that user's bookings are returned.
-- Each booking includes the required nested event information.
-- Empty result is a successful response with data: [].
-
-Actual result / date:
-    _______________________________________________
-
-9. CREATE BOOKING
------------------
-[HISTORY] Booking creation was tested with organizer and attendee tokens,
-including an attempt to book an organizer's own event, an overbooking attempt,
-and a successful attendee booking.
-
-Reusable request pattern:
-    $bookingBody = @{
-        event_id = 4
-        tickets_booked = 2
-    } | ConvertTo-Json
-
-    $newBooking = Invoke-RestMethod `
-        -Uri "http://localhost:5000/api/v1/bookings" `
-        -Method POST `
-        -ContentType "application/json" `
-        -Headers $headersBearer `
-        -Body $bookingBody
-
-    $newBooking | ConvertTo-Json -Depth 5
-
-Expected:
-- Authenticated user can book an event they are allowed to book.
-- Organizer cannot book their own event (403).
-- Missing event returns 404.
-- Past event / insufficient seats / invalid ticket quantity are rejected.
-- Successful booking returns 201.
-- Booking total price is event price multiplied by tickets booked.
-- Event available_seats decreases by tickets_booked.
-
-Actual result / booking ID / date:
-    _______________________________________________
-
-10. CANCEL BOOKING
-------------------
-[HISTORY] Cancellation attempts included booking ID 3 with a different
-attendee's headers and with the booking owner's headers.
-
-    try {
-        Invoke-RestMethod `
-            -Uri "http://localhost:5000/api/v1/bookings/3/cancel" `
-            -Method PATCH `
-            -Headers $headersBearer
-    }
-    catch {
-        Write-Host "HTTP Status:" ([int]$_.Exception.Response.StatusCode)
-        Write-Host $_.ErrorDetails.Message
-    }
-
-Expected:
-- Only the booking owner can cancel.
-- Missing booking: 404.
-- Another user attempting cancellation: 403.
-- Already cancelled booking: 409.
-- Cancellation after the event date: 400.
-- Successful cancellation returns 200 and restores the booked seats.
-
-Actual result / date:
-    _______________________________________________
-
-11. VERIFY BOOKING AND EVENT SEAT COUNTS
-----------------------------------------
-[HISTORY] Event seat counts were inspected through the API:
-    $eventCheck = Invoke-RestMethod `
-        -Uri "http://localhost:5000/api/v1/events/4" `
         -Method GET
+}
+catch {
+    Write-Host "HTTP Status:" ([int]$_.Exception.Response.StatusCode)
+    Write-Host $_.ErrorDetails.Message
+}
 
-    $eventCheck.data | Select-Object id, title, total_seats, available_seats
+Part 2 — Event API tests.
 
-[HISTORY] Booking status was inspected through the API:
-    $latestBookings = Invoke-RestMethod `
-        -Uri "http://localhost:5000/api/v1/bookings" `
-        -Method GET `
+13. List all events
+Invoke-RestMethod `
+    -Uri "http://localhost:5000/api/v1/events" `
+    -Method GET | ConvertTo-Json -Depth 5
+
+
+14. Search events
+Invoke-RestMethod `
+    -Uri "http://localhost:5000/api/v1/events?search=TypeScript" `
+    -Method GET | ConvertTo-Json -Depth 5
+
+
+15. Search with no matching event
+Invoke-RestMethod `
+    -Uri "http://localhost:5000/api/v1/events?search=NoSuchEvent" `
+    -Method GET | ConvertTo-Json -Depth 5
+
+
+16. Get a single event
+Invoke-RestMethod `
+    -Uri "http://localhost:5000/api/v1/events/1" `
+    -Method GET | ConvertTo-Json -Depth 5
+
+
+17. Test nonexistent event
+try {
+    Invoke-RestMethod `
+        -Uri "http://localhost:5000/api/v1/events/999" `
+        -Method GET
+}
+catch {
+    Write-Host "HTTP Status:" ([int]$_.Exception.Response.StatusCode)
+    Write-Host $_.ErrorDetails.Message
+}
+
+
+18. Test invalid event ID
+try {
+    Invoke-RestMethod `
+        -Uri "http://localhost:5000/api/v1/events/abc" `
+        -Method GET
+}
+catch {
+    Write-Host "HTTP Status:" ([int]$_.Exception.Response.StatusCode)
+    Write-Host $_.ErrorDetails.Message
+}
+
+
+19. Create an event
+$eventBody = @{
+    title = "EventHive Test Event"
+    description = "A test event for API verification."
+    category = "tech"
+    date = "2026-12-20T10:00:00.000Z"
+    location = "Sylhet"
+    total_seats = 20
+    price = 100
+} | ConvertTo-Json
+
+$createdEvent = Invoke-RestMethod `
+    -Uri "http://localhost:5000/api/v1/events" `
+    -Method POST `
+    -ContentType "application/json" `
+    -Headers $headersBearer `
+    -Body $eventBody
+
+$createdEvent | ConvertTo-Json -Depth 5
+
+
+20. Test event update authorization
+try {
+    Invoke-RestMethod `
+        -Uri "http://localhost:5000/api/v1/events/4" `
+        -Method PATCH `
+        -ContentType "application/json" `
+        -Headers $secondOrganizerHeaders `
+        -Body $updateBody
+}
+catch {
+    Write-Host "HTTP Status:" ([int]$_.Exception.Response.StatusCode)
+    Write-Host $_.ErrorDetails.Message
+}
+
+
+21. Test event delete authorization
+try {
+    Invoke-RestMethod `
+        -Uri "http://localhost:5000/api/v1/events/4" `
+        -Method DELETE `
+        -Headers $secondOrganizerHeaders
+}
+catch {
+    Write-Host "HTTP Status:" ([int]$_.Exception.Response.StatusCode)
+    Write-Host $_.ErrorDetails.Message
+}
+
+Part 3 — Booking API tests.
+
+22. List my bookings
+$myBookings = Invoke-RestMethod `
+    -Uri "http://localhost:5000/api/v1/bookings" `
+    -Method GET `
+    -Headers $headersBearer
+
+$myBookings | ConvertTo-Json -Depth 6
+
+
+23. Create a booking
+$bookingBody = @{
+    event_id = 4
+    tickets_booked = 2
+} | ConvertTo-Json
+
+$newBooking = Invoke-RestMethod `
+    -Uri "http://localhost:5000/api/v1/bookings" `
+    -Method POST `
+    -ContentType "application/json" `
+    -Headers $headersBearer `
+    -Body $bookingBody
+
+$newBooking | ConvertTo-Json -Depth 5
+
+
+24. Cancel a booking
+try {
+    Invoke-RestMethod `
+        -Uri "http://localhost:5000/api/v1/bookings/3/cancel" `
+        -Method PATCH `
         -Headers $headersBearer
+}
+catch {
+    Write-Host "HTTP Status:" ([int]$_.Exception.Response.StatusCode)
+    Write-Host $_.ErrorDetails.Message
+}
 
-    $latestBookings.data |
-        Where-Object { $_.id -eq 3 } |
-        Select-Object id, event_id, tickets_booked, status
 
-[HISTORY] Direct PostgreSQL verification:
-    psql -U postgres -d eventhive -h localhost -c "SELECT id, total_seats, available_seats FROM events WHERE id = 4;"
+Part 4
 
-    psql -U postgres -d eventhive -h localhost -c "SELECT id, event_id, attendee_id, tickets_booked, status FROM bookings WHERE id = 3;"
+25. Check event seat counts through API
+$eventCheck = Invoke-RestMethod `
+    -Uri "http://localhost:5000/api/v1/events/4" `
+    -Method GET
 
-    psql -U postgres -d eventhive -h localhost -c "SELECT id, attendee_id, tickets_booked, status FROM bookings WHERE event_id = 4 ORDER BY id;"
+$eventCheck.data | Select-Object id, title, total_seats, available_seats
 
-Expected:
-- Booking status changes to cancelled after successful cancellation.
-- Event available_seats increases by the cancelled booking's ticket count.
-- API values and database values agree.
-- A repeated cancellation must not restore seats a second time.
 
-Actual result / date:
-    _______________________________________________
+26. Check booking status through API
+$latestBookings = Invoke-RestMethod `
+    -Uri "http://localhost:5000/api/v1/bookings" `
+    -Method GET `
+    -Headers $headersBearer
 
-12. TEST RUN SUMMARY
---------------------
-Record a fresh result for each group. Do not mark PASS based only on the
-presence of a command in PowerShell history.
+$latestBookings.data |
+    Where-Object { $_.id -eq 3 } |
+    Select-Object id, event_id, tickets_booked, status
 
-Test group                         Status      Date / Notes
-----------------------------------------------------------------
-Build and server health            ______      __________________
-Database schema and connection     ______      __________________
-Login success                      ______      __________________
-Login invalid credentials          ______      __________________
-Authentication / role access       ______      __________________
-Public event list and search       ______      __________________
-Single event: valid / missing / bad ID ______  __________________
-Create event                       ______      __________________
-Event ownership / update / delete  ______      __________________
-List own bookings                  ______      __________________
-Create booking                     ______      __________________
-Cancel booking                     ______      __________________
-Seat-count and DB consistency      ______      __________________
 
-END OF TEST LOG
----------------
+27. Check event seats in PostgreSQL
+psql -U postgres -d eventhive -h localhost -c "SELECT id, total_seats, available_seats FROM events WHERE id = 4;"
+
+
+28. Check booking in PostgreSQL
+psql -U postgres -d eventhive -h localhost -c "SELECT id, event_id, attendee_id, tickets_booked, status FROM bookings WHERE id = 3;"
+
+
+29. List bookings for an event
+psql -U postgres -d eventhive -h localhost -c "SELECT id, attendee_id, tickets_booked, status FROM bookings WHERE event_id = 4 ORDER BY id;"
