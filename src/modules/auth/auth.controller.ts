@@ -32,7 +32,7 @@ export async function loginController(
 
     res.status(200).json({
       success: true,
-      message: "User logged in successfully",
+      message: "Login successful",
       data: { token, user },
     });
   } catch (err) {

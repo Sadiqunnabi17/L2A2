@@ -11,7 +11,9 @@ export const createBooking = async (
   try {
     await client.query("BEGIN");
     const eventResult = await client.query(
-      `SELECT * FROM events
+      `SELECT *,
+       date <= LOCALTIMESTAMP AS has_event_passed
+       FROM events
        WHERE id = $1
        FOR UPDATE`,
       [bookingData.event_id],
@@ -21,6 +23,10 @@ export const createBooking = async (
 
     if (!event) {
       throw new AppError("Event not found", 404);
+    }
+
+    if (event.has_event_passed) {
+      throw new AppError("Cannot book an event that has already passed", 400);
     }
 
     if (event.organizer_id === attendeeId) {
@@ -75,15 +81,22 @@ export const createBooking = async (
 export const getMyBookings = async (attendeeId: number) => {
   const result = await pool.query(
     `SELECT
-      bookings.*,
-      events.title AS event_title,
-      events.date AS event_date,
-      events.location AS event_location
-     FROM bookings
-     INNER JOIN events
-      ON bookings.event_id = events.id
-     WHERE bookings.attendee_id = $1
-     ORDER BY bookings.created_at DESC`,
+     bookings.id,
+     json_build_object(
+      'id', events.id,
+      'title', events.title,
+      'date', events.date,
+      'location', events.location
+    ) AS event,
+    bookings.tickets_booked,
+    bookings.total_price,
+    bookings.status,
+    bookings.created_at
+  FROM bookings
+  INNER JOIN events
+  ON bookings.event_id = events.id
+  WHERE bookings.attendee_id = $1
+  ORDER BY bookings.created_at DESC`,
     [attendeeId],
   );
 
@@ -113,7 +126,22 @@ export const cancelBooking = async (bookingId: number, attendeeId: number) => {
     }
 
     if (booking.status === "cancelled") {
-      throw new AppError("Booking is already cancelled", 400);
+      throw new AppError("Booking is already cancelled", 409);
+    }
+
+    const eventResult = await client.query(
+      `SELECT date <= LOCALTIMESTAMP AS has_event_passed
+   FROM events
+   WHERE id = $1
+   FOR UPDATE`,
+      [booking.event_id],
+    );
+
+    if (eventResult.rows[0].has_event_passed) {
+      throw new AppError(
+        "Cannot cancel a booking after the event has passed",
+        400,
+      );
     }
 
     await client.query(
