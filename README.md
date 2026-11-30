@@ -36,8 +36,7 @@ The project follows a feature-based, layered architecture. Each feature module s
 Assignment2/
 ├── src/
 │   ├── config/
-│   │   ├── db.ts
-│   │   └── db-test.ts
+│   │   └── db.ts
 │   ├── middleware/
 │   │   ├── auth.middleware.ts
 │   │   ├── error.middleware.ts
@@ -67,6 +66,9 @@ Assignment2/
 │   │   └── AppError.ts
 │   ├── app.ts
 │   └── server.ts
+├── practice/
+│   └── database/
+│       └── db-test.ts
 ├── schema.sql
 ├── .env.example
 ├── .gitignore
