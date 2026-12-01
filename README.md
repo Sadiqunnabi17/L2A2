@@ -83,7 +83,7 @@ Assignment2/
 ### 1. Clone the repository
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
+git clone https://github.com/Sadiqunnabi17/L2A2
 cd Assignment2
 ```
 
@@ -328,10 +328,10 @@ Validation errors may also include field-specific error details.
 ## Deployment
 
 **Live API URL:**  
-<YOUR_DEPLOYED_API_URL>
+https://l2a2.onrender.com
 
 **GitHub Repository:**  
-<YOUR_GITHUB_REPOSITORY_URL>
+https://github.com/Sadiqunnabi17/L2A2
 
 ## Interview Video
 
