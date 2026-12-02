@@ -337,8 +337,8 @@ https://github.com/Sadiqunnabi17/L2A2
 
 The assignment interview videos will be available at the following links:
 
-- **Video 1:** <GOOGLE_DRIVE_OR_UNLISTED_YOUTUBE_LINK>
-- **Video 2:** <GOOGLE_DRIVE_OR_UNLISTED_YOUTUBE_LINK>
+- **Video 1:** https://youtu.be/Cbcr2na6Ov8
+- **Video 2:** https://youtu.be/ORz6RjYiUgQ
 
 ## License
 
